@@ -1,0 +1,61 @@
+name: Build ApexRep Native Flutter APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+
+      - name: Bundle 800+ Offline Exercise Photos & Build Release APK
+        run: |
+          FOUND_PUB=$(find . -maxdepth 3 -name "pubspec.yaml" | head -n 1)
+          if [ -n "$FOUND_PUB" ]; then cd "$(dirname "$FOUND_PUB")"; fi
+          mkdir -p assets/exercises/images
+          if [ ! -f "assets/icon-512.png" ]; then
+            FOUND_ICON=$(find . -name "icon-512.png" | head -n 1 || true)
+            if [ -n "$FOUND_ICON" ]; then cp "$FOUND_ICON" assets/icon-512.png; fi
+          fi
+          git clone --depth 1 https://github.com/yuhonas/free-exercise-db.git /tmp/fedb || true
+          if [ -f "/tmp/fedb/dist/exercises.json" ]; then
+            cp /tmp/fedb/dist/exercises.json assets/exercises/exercises.json
+            cp -r /tmp/fedb/exercises/* assets/exercises/images/ || true
+          fi
+          flutter create . --platforms=android --org com.haxxel --project-name apexrep
+          sed -i 's/android:label="[^"]*"/android:label="ApexRep"/g' android/app/src/main/AndroidManifest.xml || true
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          if [ ! -f "assets/icon-512.png" ]; then
+            cp android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png assets/icon-512.png || true
+          else
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26 || true
+            for d in android/app/src/main/res/mipmap-*; do
+              cp assets/icon-512.png "$d/ic_launcher.png"
+              cp assets/icon-512.png "$d/ic_launcher_round.png" || true
+            done
+          fi
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload ApexRep Native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexRep-YouTube-APK
+          path: "**/build/app/outputs/flutter-apk/app-release.apk"

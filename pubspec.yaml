@@ -1,0 +1,20 @@
+name: apexrep
+description: ApexRep - 100% Offline GymMane & Workout.cool Style Native Workout Studio by Haxxel
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  webview_flutter: ^4.8.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon-512.png
+    - assets/exercises/exercises.json
+    - assets/exercises/images/
